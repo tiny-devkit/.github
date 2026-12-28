@@ -1,8 +1,8 @@
 <!-- <p align="center">
   <img src="./logo.png" width="88" alt="Tiny DevKit" />
-</p>
+</p> -->
 
-<h2 align="center">Tiny DevKit</h2> -->
+<h2 align="center">Tiny DevKit</h2>
 
 <p align="center">
   基于 <strong>glass-easel</strong> 的宿主无关小程序引擎、多端宿主与开发工具链<br/>
