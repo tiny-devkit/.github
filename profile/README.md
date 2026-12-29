@@ -21,7 +21,7 @@
 
 - **纯内核、宿主解耦**：`service` 线程持有唯一的 `glass-easel` 权威逻辑树，通过版本化 Bridge 与增量 `nodeOps` 同步至无模板宿主渲染层；内核不依赖任何浏览器或平台全局对象，并由静态检查守卫依赖边界。
 - **一份产物，多端渲染**：同一份编译产物可嵌入 Web（iframe / DOM）与 iOS 原生（JavaScriptCore + WKWebView / Flutter Skyline），页面栈、路由与 Bridge 会话由共享的 Rust HostCore（WASM / UniFFI）统一承载。
-- **WebView + Skyline 双渲染架构**：对齐 WeChat 3.17.5 WebView + `glass-easel` 基线，同时内置纯 Rust Skyline 引擎与跨端 Flutter 渲染层（纯 C ABI + `dart:ffi`）。
+- **WebView + Skyline 双渲染架构**：对齐 WeChat WebView + `glass-easel` 基线，同时内置纯 Rust Skyline 引擎与跨端 Flutter 渲染层（纯 C ABI + `dart:ffi`）。
 - **完整工具链与对拍验证**：提供 CLI、Web / Electron 桌面调试器，以及覆盖 WeChat Demo、Vant、WeUI、Taro、weapp-vite 等真实项目的自动化验收与微信行为对拍套件。
 
 ### 仓库导航
@@ -32,7 +32,7 @@
 | [**tiny-web**](https://github.com/tiny-devkit/tiny-web) | **Web 宿主与 SDK**：`@tiny-devkit/host-web`、`@tiny-devkit/web-sdk` 浏览器嵌入 SDK 及最小集成示例 |
 | [**tiny-ios**](https://github.com/tiny-devkit/tiny-ios) | **iOS 原生宿主**：`TinyKit` Swift Package（WKWebView + Flutter Skyline + JSCore + Rust HostCore）、`TinyHost` 示例 App 与 `@tiny-devkit/host-ios` |
 | [**tiny-devtool**](https://github.com/tiny-devkit/tiny-devtool) | **开发工具链**：`@tiny-devkit/cli`（`tiny build` / `tiny dev`）、Web 调试器、Electron 混合（WebView + Skyline）桌面调试器与 Skyline 桌面嵌入器 |
-| [**tiny-tests**](https://github.com/tiny-devkit/tiny-tests) | **测试与对拍**：12+ 一致性验收小程序 fixtures（含双渲染 `parity-demo`）、Playwright 浏览器验收宿主与 WeChat 3.17.5 对拍脚本 |
+| [**tiny-tests**](https://github.com/tiny-devkit/tiny-tests) | **测试与对拍**：12+ 一致性验收小程序 fixtures（含双渲染 `parity-demo`）、Playwright 浏览器验收宿主与 WeChat 对拍脚本 |
 | [**tiny-website**](https://github.com/tiny-devkit/tiny-website) | **文档与体验**：预渲染架构说明站点与内嵌在线 Playground（[在线访问](https://tiny-devkit.github.io/tiny-website/)） |
 
 ### 快速体验
