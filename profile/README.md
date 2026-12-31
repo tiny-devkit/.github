@@ -19,8 +19,8 @@
 
 ### 核心特点
 
-- **纯内核、宿主解耦**：`service` 线程持有唯一的 `glass-easel` 权威逻辑树，通过版本化 Bridge 与增量 `nodeOps` 同步至无模板宿主渲染层；内核不依赖任何浏览器或平台全局对象，并由静态检查守卫依赖边界。
-- **一份产物，多端渲染**：同一份编译产物可嵌入 Web（iframe / DOM）、iOS 原生（JavaScriptCore + WKWebView / Flutter Skyline）与 Android 原生（QuickJS + Android WebView / Flutter Skyline），页面栈、路由与 Bridge 会话由共享的 Rust HostCore（WASM / UniFFI）统一承载。
+- **纯内核、宿主解耦**：`service` 线程持有唯一的 `glass-easel` 权威逻辑树，通过版本化 Bridge 与增量 `nodeOps` 同步至无模板宿主渲染层；内核与渲染层、组件库均解耦并由静态检查守卫依赖边界。
+- **标准宿主组合层，多端易接入**：通过 `tiny-host` 提供跨端统一的 Service / WebView 组合接口（`@tiny-devkit/host-kit`）与移动端通用桥接胶水（`@tiny-devkit/host-native`），同一份编译产物可嵌入 Web（iframe / DOM）、iOS 原生（JavaScriptCore + WKWebView / Flutter Skyline）与 Android 原生（QuickJS + Android WebView / Flutter Skyline），页面栈、路由与 Bridge 会话由共享的 Rust HostCore（WASM / UniFFI）统一承载。
 - **WebView + Skyline 双渲染架构**：对齐 WeChat WebView + `glass-easel` 基线，同时内置纯 Rust Skyline 引擎与跨端 Flutter 渲染层（纯 C ABI + `dart:ffi`）。
 - **完整工具链与对拍验证**：提供 CLI、Web / Electron 桌面调试器，以及覆盖 WeChat Demo、Vant、WeUI、Taro、weapp-vite 等真实项目的自动化验收与微信行为对拍套件。
 
@@ -28,7 +28,8 @@
 
 | 仓库 | 定位 |
 | --- | --- |
-| [**tiny**](https://github.com/tiny-devkit/tiny) | **核心引擎**：宿主无关编译器、双线程运行时、Bridge 协议、WXS、`wx.*` API、WebView/Skyline 内置组件、Rust HostCore & Skyline Core、Flutter Skyline 渲染层（14 个核心包） |
+| [**tiny**](https://github.com/tiny-devkit/tiny) | **核心引擎**：宿主无关编译器、双线程运行时、Bridge 协议、WXS、`wx.*` API、WebView/Skyline 内置组件与渲染层（`@tiny-devkit/renderer-webview` / Flutter Skyline）、Rust HostCore & Skyline Core（15 个核心包） |
+| [**tiny-host**](https://github.com/tiny-devkit/tiny-host) | **宿主组合层**：跨端标准宿主装配接口（`@tiny-devkit/host-kit`）与原生客户端通用桥接胶水（`@tiny-devkit/host-native`），供 Web / iOS / Android 等多端宿主统一接入 |
 | [**tiny-web**](https://github.com/tiny-devkit/tiny-web) | **Web 宿主与 SDK**：`@tiny-devkit/host-web`、`@tiny-devkit/web-sdk` 浏览器嵌入 SDK 及最小集成示例 |
 | [**tiny-ios**](https://github.com/tiny-devkit/tiny-ios) | **iOS 原生宿主**：`TinyKit` Swift Package（WKWebView + Flutter Skyline + JSCore + Rust HostCore）、`TinyHost` 示例 App 与 `@tiny-devkit/host-ios` |
 | [**tiny-android**](https://github.com/tiny-devkit/tiny-android) | **Android 原生宿主**：`TinyKit` Android Library（Android WebView + Flutter Skyline + QuickJS + Rust HostCore）、`TinyHost`（Tiny Explorer）Compose App 与 `@tiny-devkit/host-android` |
