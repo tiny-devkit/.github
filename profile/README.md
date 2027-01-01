@@ -17,27 +17,35 @@
 
 ---
 
+### 架构总览
+
+Tiny 按职责拆分为**多端宿主与工具链 → 标准宿主组合层 → 宿主无关纯内核**三层：核心引擎 `tiny-devkit/tiny` 零宿主全局依赖，渲染层与内置组件库平级解耦，所有平台能力均通过显式边界注入。
+
+<p align="center">
+  <img src="./architecture.png" width="100%" alt="Tiny DevKit 架构总览" />
+</p>
+
 ### 核心特点
 
-- **纯内核、宿主解耦**：`service` 线程持有唯一的 `glass-easel` 权威逻辑树，通过版本化 Bridge 与增量 `nodeOps` 同步至无模板宿主渲染层；内核与渲染层、组件库均解耦并由静态检查守卫依赖边界。
-- **标准宿主组合层，多端易接入**：通过 `tiny-host` 提供跨端统一的 Service / WebView 组合接口（`@tiny-devkit/host-kit`）与移动端通用桥接胶水（`@tiny-devkit/host-native`），同一份编译产物可嵌入 Web（iframe / DOM）、iOS 原生（JavaScriptCore + WKWebView / Flutter Skyline）与 Android 原生（QuickJS + Android WebView / Flutter Skyline），页面栈、路由与 Bridge 会话由共享的 Rust HostCore（WASM / UniFFI）统一承载。
-- **WebView + Skyline 双渲染架构**：对齐 WeChat WebView + `glass-easel` 基线，同时内置纯 Rust Skyline 引擎与跨端 Flutter 渲染层（纯 C ABI + `dart:ffi`）。
-- **完整工具链与对拍验证**：提供 CLI、Web / Electron 桌面调试器，以及覆盖 WeChat Demo、Vant、WeUI、Taro、weapp-vite 等真实项目的自动化验收与微信行为对拍套件。
+- **纯内核、单权威树、二进制零拷贝**：`service` 线程持有唯一的 `glass-easel` 权威逻辑树，通过紧凑二进制 `TSNO v1` 附件与版本化 Bridge 协议零拷贝同步至无模板渲染层；核心内核、渲染层与内置组件库三者边界清晰，由四重静态架构门禁持续守卫。
+- **标准宿主组合层，多端无缝嵌入**：通过 `tiny-host` 提供跨端统一的 Service / WebView 组合入口（`@tiny-devkit/host-kit`）与移动端通用胶水（`@tiny-devkit/host-native`，含 Remote Canvas 2D / WebGL 1.0），同一份编译产物可嵌入 Web（iframe / DOM）、iOS 原生（JavaScriptCore + WKWebView / Flutter Skyline）与 Android 原生（Google V8 11.0 + Android WebView / Flutter Skyline），页面栈、路由与 Perfetto Trace 由共享的 Rust HostCore（WASM / UniFFI）统一承载。
+- **WebView + Skyline 双渲染管线**：完整对齐微信 WebView + `glass-easel` 语义，同时内置纯 Rust Skyline 引擎（CSS / `float-pigment-forest` 布局 / Worklet）与跨端 Flutter 持久 `RenderObject` 渲染层（纯 C ABI + `dart:ffi` + 二进制 `RenderOp v1`），双渲染器均支持 Canvas 2D 与 WebGL 1.0。
+- **全链路工具链与 1:1 对拍验证**：`tiny dev --lan` 支持三层保态组件 HMR、iOS/Android Tiny Explorer 扫码热预览、5 泳道 Perfetto 性能录制与标准 CDP 调试；配套 Web / Electron 混合桌面调试器，以及覆盖微信官方 Demo、ECharts、Vant、WeUI、Taro 3、weapp-vite 的自动化验收与微信行为对拍套件。
 
 ### 仓库导航
 
 | 仓库 | 定位 |
 | --- | --- |
-| [**tiny**](https://github.com/tiny-devkit/tiny) | **核心引擎**：宿主无关编译器、双线程运行时、Bridge 协议、WXS、`wx.*` API、WebView/Skyline 内置组件与渲染层（`@tiny-devkit/renderer-webview` / Flutter Skyline）、Rust HostCore & Skyline Core（15 个核心包） |
-| [**tiny-host**](https://github.com/tiny-devkit/tiny-host) | **宿主组合层**：跨端标准宿主装配接口（`@tiny-devkit/host-kit`）与原生客户端通用桥接胶水（`@tiny-devkit/host-native`），供 Web / iOS / Android 等多端宿主统一接入 |
-| [**tiny-web**](https://github.com/tiny-devkit/tiny-web) | **Web 宿主与 SDK**：`@tiny-devkit/host-web`、`@tiny-devkit/web-sdk` 浏览器嵌入 SDK 及最小集成示例 |
-| [**tiny-ios**](https://github.com/tiny-devkit/tiny-ios) | **iOS 原生宿主**：`TinyKit` Swift Package（WKWebView + Flutter Skyline + JSCore + Rust HostCore）、`TinyHost` 示例 App 与 `@tiny-devkit/host-ios` |
-| [**tiny-android**](https://github.com/tiny-devkit/tiny-android) | **Android 原生宿主**：`TinyKit` Android Library（Android WebView + Flutter Skyline + QuickJS + Rust HostCore）、`TinyHost`（Tiny Explorer）Compose App 与 `@tiny-devkit/host-android` |
-| [**tiny-devtool**](https://github.com/tiny-devkit/tiny-devtool) | **开发工具链**：`@tiny-devkit/cli`（`tiny build` / `tiny dev`）、Web 调试器、Electron 混合（WebView + Skyline）桌面调试器与 Skyline 桌面嵌入器 |
-| [**tiny-tests**](https://github.com/tiny-devkit/tiny-tests) | **测试与对拍**：12+ 一致性验收小程序 fixtures（含双渲染 `parity-demo`）、Playwright 浏览器验收宿主与 WeChat 对拍脚本 |
-| [**tiny-website**](https://github.com/tiny-devkit/tiny-website) | **文档与体验**：预渲染架构说明站点与内嵌在线 Playground（[在线访问](https://tiny-devkit.github.io/tiny-website/)） |
+| [**tiny**](https://github.com/tiny-devkit/tiny) | **核心引擎**：宿主无关编译器、双线程运行时（`glass-easel` 权威树 / `TSNO v1` / 组件 HMR）、Bridge 协议、WXS、`wx.*` API、组件无关的 WebView & Flutter Skyline 渲染层、内置组件库、Rust HostCore & Skyline Core（15 个核心包） |
+| [**tiny-host**](https://github.com/tiny-devkit/tiny-host) | **宿主组合层**：跨端标准宿主装配接口（`@tiny-devkit/host-kit`）与移动端通用桥接胶水（`@tiny-devkit/host-native`，含 Remote Canvas 2D / WebGL 1.0 与 Skyline 桥接） |
+| [**tiny-web**](https://github.com/tiny-devkit/tiny-web) | **Web 宿主与 SDK**：`@tiny-devkit/host-web`、`@tiny-devkit/web-sdk` 浏览器嵌入 SDK（支持严格 CSP 与预热池）及最小集成示例 |
+| [**tiny-ios**](https://github.com/tiny-devkit/tiny-ios) | **iOS 原生宿主**：`TinyKit` Swift Package（JavaScriptCore + WKWebView + Flutter Skyline + Rust HostCore）、`TinyHost`（Tiny Explorer）示例 App 与 `@tiny-devkit/host-ios` |
+| [**tiny-android**](https://github.com/tiny-devkit/tiny-android) | **Android 原生宿主**：`TinyKit` Android Library（Google V8 11.0 + Android WebView + Flutter Skyline AAR + Rust HostCore）、`TinyHost`（Compose Tiny Explorer）App 与 `@tiny-devkit/host-android` |
+| [**tiny-devtool**](https://github.com/tiny-devkit/tiny-devtool) | **开发工具链**：`@tiny-devkit/cli`（`tiny build` / `tiny dev --lan` · WS HMR · CDP · Perfetto）、Web 调试器、Electron 混合（WebView + Skyline）桌面调试器与无头 Flutter Skyline 嵌入器 |
+| [**tiny-tests**](https://github.com/tiny-devkit/tiny-tests) | **测试与对拍**：11 个 WebView 验收小程序 fixtures + 双渲染 `parity-demo`（含 Canvas 2D & WebGL 1.0）、Playwright 浏览器验收宿主与微信对拍脚本 |
+| [**tiny-website**](https://github.com/tiny-devkit/tiny-website) | **文档与体验**：预渲染架构技术站点与内嵌在线 Playground（[在线访问](https://tiny-devkit.github.io/tiny-website/)） |
 
 ### 快速体验
 
-- **在线试用**：直接打开 [**Tiny 调试器在线版**](https://tiny-devkit.github.io/tiny-website/devtool/index.html) 运行内置示例小程序，查看 Console、生命周期与元素树。
-- **了解内部实现**：从 [**架构文档站点**](https://tiny-devkit.github.io/tiny-website/) 阅读编译器、双线程运行时、Bridge 协议与新宿主接入指南。
+- **在线试用**：直接打开 [**Tiny 调试器在线版**](https://tiny-devkit.github.io/tiny-website/devtool/index.html) 运行内置真实编译示例，实时查看 Console、Lifecycle 与元素树。
+- **深入架构**：从 [**架构文档站点**](https://tiny-devkit.github.io/tiny-website/) 阅读编译器、双线程内核、Bridge 协议、Skyline 渲染管线与新宿主接入指南。
