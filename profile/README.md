@@ -19,104 +19,71 @@
 
 ### 架构总览
 
-Tiny 按职责拆分为**纯内核 → 标准宿主组合层 → 多端宿主与工具链**三层。核心引擎 `tiny-devkit/tiny` 保持零宿主全局依赖，渲染层与内置组件库平级解耦，所有平台能力均通过显式边界注入：
+Tiny 按职责拆分为**多端宿主与工具链 → 标准宿主组合层 → 宿主无关纯内核**三层：核心引擎 `tiny-devkit/tiny` 零宿主全局依赖，渲染层与内置组件库平级解耦，所有平台能力均通过显式边界注入。
 
 ```mermaid
 flowchart TB
-    subgraph BUILD["编译管线 · Compile Pipeline"]
+    subgraph HOSTS["多端宿主与开发工具 · Hosts & Tooling"]
         direction LR
-        SRC["标准小程序源码<br/>WXML · WXSS · JS/TS · WXS<br/>微信原生 / Taro 3 / weapp-vite"]
-        COMP["@tiny-devkit/compiler<br/>template · stylesheet · skyline-css-wasm"]
-        ART["平台无关产物 · manifest v2<br/>service.js · templates.js · WXSS · .fpcssb"]
-        SRC --> COMP --> ART
-    end
-
-    subgraph HOSTS["多端宿主与工具链 · Hosts & Tooling"]
-        direction LR
-        WEB["tiny-web<br/>@tiny-devkit/web-sdk<br/>iframe · MessageChannel"]
-        IOS["tiny-ios<br/>TinyKit (SwiftPM) · Explorer<br/>JSCore · WKWebView · Flutter"]
-        AND["tiny-android<br/>TinyKit (Gradle) · Explorer<br/>V8 11.0 · WebView · Flutter"]
-        DEV["tiny-devtool<br/>CLI · WS HMR · CDP · Perfetto<br/>Web & Electron 混合调试器"]
+        WEB["tiny-web<br/>web-sdk · iframe / MessageChannel"]
+        IOS["tiny-ios<br/>TinyKit · JSCore · WKWebView / Flutter"]
+        AND["tiny-android<br/>TinyKit · V8 11.0 · WebView / Flutter"]
+        DEV["tiny-devtool<br/>CLI · HMR · CDP · Web & Electron"]
+        WEB ~~~ IOS ~~~ AND ~~~ DEV
     end
 
     subgraph HOST_LAYER["标准宿主组合层 · tiny-devkit/tiny-host"]
         direction LR
-        HKIT["@tiny-devkit/host-kit<br/>跨端 Service / WebView 标准组合<br/>编译期 & 静态 Realm 隔离"]
-        HNATIVE["@tiny-devkit/host-native<br/>移动端通用桥接 · 页面预热池<br/>Remote Canvas 2D / WebGL 1.0"]
-        HNATIVE --> HKIT
+        HKIT["@tiny-devkit/host-kit<br/>跨端 Service / WebView 标准组合 · Realm 隔离"]
+        HNATIVE["@tiny-devkit/host-native<br/>移动端原生桥接 · 预热池 · Remote Canvas 2D / WebGL 1.0"]
+        HNATIVE -->|"基于"| HKIT
     end
 
     subgraph CORE["宿主无关核心引擎 · tiny-devkit/tiny（15 个核心包 · 零宿主全局）"]
         direction TB
-        subgraph LOGIC["Service 逻辑层 · 单权威树"]
+        subgraph CORE_TOP["编译 · 逻辑树 · 协议与调度"]
             direction LR
-            RT["@tiny-devkit/runtime<br/>glass-easel 权威逻辑树 · 组件 HMR"]
-            API["@tiny-devkit/api<br/>wx.* API 表 · GlobalEventHub"]
-            WXS["@tiny-devkit/wxs-runtime<br/>WXS 求值内核"]
+            COMP["@tiny-devkit/compiler<br/>WXML · WXSS · .fpcssb → manifest v2"]
+            LOGIC["Service 单权威树<br/>runtime (glass-easel / HMR) · api · wxs"]
+            PROTO["Bridge & Rust HostCore<br/>二进制 TSNO v1 · 页面栈 · 路由 · Trace"]
+            COMP -.->|"产物"| LOGIC -->|"TSNO v1"| PROTO
         end
 
-        subgraph TRANSPORT["协议与跨端调度层"]
+        subgraph CORE_BOT["双渲染管线 & 平级解耦内置组件"]
             direction LR
-            BRIDGE["@tiny-devkit/bridge<br/>帧协议 · 二进制 TSNO v1 零拷贝"]
-            HOSTCORE["Rust HostCore (native/host-core)<br/>页面栈 · 路由 · Perfetto Trace<br/>WASM (Web) · UniFFI (iOS / Android)"]
-            BRIDGE <--> HOSTCORE
+            WV["WebView 渲染<br/>renderer-webview（无模板 DOM 镜像）"]
+            SKY["Skyline 渲染<br/>skyline-core (Rust) → TSRO → skyline-flutter (Dart)"]
+            COMPS["内置组件库（由 host 层装配）<br/>components-web · components-skyline → behaviors"]
+            WV ~~~ SKY ~~~ COMPS
         end
 
-        subgraph RENDERERS["双渲染管线（与内置组件库平级解耦）"]
-            direction TB
-            WVR["@tiny-devkit/renderer-webview<br/>无模板 DOM 节点镜像 · 事件合成"]
-            SKYC["native/skyline-core (Rust)<br/>CSS · float-pigment-forest · Worklet<br/>输出二进制 RenderOp v1 (TSRO)"]
-            SKYF["renderers/skyline-flutter (Dart)<br/>纯 C ABI + dart:ffi · RenderObject 树"]
-            SKYC -->|"TSRO v1 / dart:ffi"| SKYF
-        end
-
-        subgraph COMPONENTS["内置组件库（由宿主组合层按端装配）"]
-            direction LR
-            WVC["@tiny-devkit/components-web<br/>WebView 内置组件"]
-            BEHAV["@tiny-devkit/components-behaviors<br/>跨渲染器共享 Behaviors"]
-            SKYK["@tiny-devkit/components-skyline<br/>Skyline 组件定义 · Worklet 辅助"]
-            WVC -.-> BEHAV
-            SKYK -.-> BEHAV
-        end
-
-        LOGIC -->|"TSNO v1 · tree.flow / patch"| TRANSPORT
-        BRIDGE -->|"TSNO v1"| WVR
-        HOSTCORE -->|"TSNO v1 零拷贝"| SKYC
-        WVR ~~~ WVC
-        SKYF ~~~ SKYK
+        CORE_TOP -->|"TSNO v1 零拷贝分发（WASM / UniFFI / pure C ABI）"| CORE_BOT
     end
 
-    BUILD -.->|"加载编译产物 / 增量 HMR"| HOSTS
-    WEB --> HKIT
-    DEV --> HKIT
-    IOS --> HNATIVE
-    AND --> HNATIVE
-    HOST_LAYER ==>|"按边界注入：transport / renderer / apiHost / 资源"| CORE
+    HOSTS -->|"Web / DevTools → host-kit · iOS / Android → host-native"| HOST_LAYER
+    HOST_LAYER ==>|"按边界注入：transport · renderer · apiHost · 资源"| CORE
 
-    classDef buildNode fill:#e8f4fd,stroke:#3b82f6,color:#1e293b,stroke-width:1.2px
     classDef hostNode fill:#f3e8ff,stroke:#8b5cf6,color:#1e293b,stroke-width:1.2px
     classDef compNode fill:#fef3c7,stroke:#d97706,color:#1e293b,stroke-width:1.2px
+    classDef buildNode fill:#e8f4fd,stroke:#3b82f6,color:#1e293b,stroke-width:1.2px
     classDef coreLogic fill:#dcfce7,stroke:#16a34a,color:#1e293b,stroke-width:1.2px
     classDef coreProto fill:#e0e7ff,stroke:#4f46e5,color:#1e293b,stroke-width:1.2px
     classDef coreRender fill:#ffe4e6,stroke:#e11d48,color:#1e293b,stroke-width:1.2px
     classDef coreBehav fill:#f1f5f9,stroke:#64748b,color:#1e293b,stroke-width:1.2px
 
-    class SRC,COMP,ART buildNode
     class WEB,IOS,AND,DEV hostNode
     class HKIT,HNATIVE compNode
-    class RT,API,WXS coreLogic
-    class BRIDGE,HOSTCORE coreProto
-    class WVR,SKYC,SKYF coreRender
-    class WVC,BEHAV,SKYK coreBehav
+    class COMP buildNode
+    class LOGIC coreLogic
+    class PROTO coreProto
+    class WV,SKY coreRender
+    class COMPS coreBehav
 
-    style BUILD fill:transparent,stroke:#3b82f6,stroke-width:1.5px,stroke-dasharray:4 3
     style HOSTS fill:transparent,stroke:#8b5cf6,stroke-width:1.5px,stroke-dasharray:4 3
     style HOST_LAYER fill:transparent,stroke:#d97706,stroke-width:1.5px,stroke-dasharray:4 3
     style CORE fill:transparent,stroke:#16a34a,stroke-width:2px
-    style LOGIC fill:transparent,stroke:#16a34a,stroke-width:1px,stroke-dasharray:3 3
-    style TRANSPORT fill:transparent,stroke:#4f46e5,stroke-width:1px,stroke-dasharray:3 3
-    style RENDERERS fill:transparent,stroke:#e11d48,stroke-width:1px,stroke-dasharray:3 3
-    style COMPONENTS fill:transparent,stroke:#64748b,stroke-width:1px,stroke-dasharray:3 3
+    style CORE_TOP fill:transparent,stroke:#4f46e5,stroke-width:1px,stroke-dasharray:3 3
+    style CORE_BOT fill:transparent,stroke:#e11d48,stroke-width:1px,stroke-dasharray:3 3
 ```
 
 ### 核心特点
